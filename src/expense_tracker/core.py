@@ -17,13 +17,13 @@ class Transaction:
     account_id: str = 'default'
 
 
-def load_transactions(path: str | Path, amount_sign: str = 'expense-positive') -> list[Transaction]:
+def load_transactions(path: str | Path, amount_sign: str | None = None) -> list[Transaction]:
     """Read normalized or bank-export CSV. Positive values always mean expenses.
 
     A single Amount column requires an explicit sign convention for bank exports.
     Separate Debit/Credit columns use debit-positive, credit-negative.
     """
-    if amount_sign not in ('expense-positive', 'expense-negative'):
+    if amount_sign not in (None, 'expense-positive', 'expense-negative', 'debit-credit'):
         raise ValueError('amount_sign must be expense-positive or expense-negative')
     aliases = {
         'date': ('date', 'transaction date', 'posted date', 'posting date'),
@@ -45,6 +45,17 @@ def load_transactions(path: str | Path, amount_sign: str = 'expense-positive') -
                 columns['amount'] or columns['debit'] or columns['credit']):
             raise ValueError('CSV requires date, description, and amount or debit/credit columns')
 
+        normalized = {'date', 'description', 'amount', 'category'}.issubset(reader.fieldnames or [])
+        if columns['amount'] and (columns['debit'] or columns['credit']):
+            raise ValueError('Ambiguous amount and debit/credit columns')
+        if columns['amount']:
+            if amount_sign == 'debit-credit':
+                raise ValueError('Choose an expense sign for the Amount column')
+            if amount_sign is None and not normalized:
+                raise ValueError('Bank CSV requires explicit amount sign: expense-positive or expense-negative')
+        elif amount_sign != 'debit-credit':
+            raise ValueError('Confirm debit/credit convention with debit-credit')
+
         for line, row in enumerate(reader, start=2):
             try:
                 if None in row:
@@ -61,11 +72,16 @@ def load_transactions(path: str | Path, amount_sign: str = 'expense-positive') -
                     return number
 
                 if columns['amount']:
+                    if not field('amount'):
+                        raise ValueError('Missing amount')
                     amount = money(field('amount'))
                     if amount_sign == 'expense-negative':
                         amount = -amount
                 else:
-                    amount = money(field('debit')) - money(field('credit'))
+                    debit, credit = money(field('debit')), money(field('credit'))
+                    if not (field('debit') or field('credit')) or debit < 0 or credit < 0 or (debit and credit):
+                        raise ValueError('Expected one nonnegative debit or credit')
+                    amount = debit - credit
 
                 day = field('date')
                 parsed_date = None
