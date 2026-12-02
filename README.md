@@ -43,7 +43,7 @@ Import a statement into that account (even when the CSV has no `account_id` colu
 PYTHONPATH=src python -m expense_tracker statement.csv --db expenses.db --account checking
 ```
 
-Reimporting the same statement does not duplicate its transactions. Account IDs must be unique. The `default` account is reserved for legacy and unspecified imports. Currently, CSV files must already have the required normalized columns and categories.
+Reimporting the same statement does not duplicate its transactions. Account IDs must be unique. The `default` account is reserved for legacy and unspecified imports. Common bank CSV layouts are supported with explicit amount convention selection.
 
 ## Bank CSV preview
 
@@ -54,10 +54,10 @@ For banks that export purchases as negative amounts, run:
 PYTHONPATH=src python -m expense_tracker statement.csv --preview --amount-sign expense-negative
 ```
 
-Use `expense-positive` (the default) when purchases are positive. The preview
+Use `expense-positive` when purchases are positive. Bank exports require explicit selection; only the original normalized CSV schema retains the positive-expense default. The preview
 prints up to ten rows without saving. The importer also accepts common date,
 description, debit and credit column names. With separate debit and credit
-columns, it calculates debit minus credit. Check that convention against your
+columns, select `--amount-sign debit-credit` to confirm debit minus credit. Check that convention against your
 statement before importing.
 
 ## Duplicate policy
