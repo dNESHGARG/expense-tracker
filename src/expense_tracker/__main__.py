@@ -14,9 +14,9 @@ def main() -> None:
     parser.add_argument('--institution', default='')
     parser.add_argument('--list-accounts', action='store_true')
     parser.add_argument('--account')
-    parser.add_argument('--amount-sign', choices=('expense-positive', 'expense-negative'),
-                        default='expense-positive',
-                        help='Single Amount column: whether positive or negative means spending')
+    parser.add_argument('--amount-sign', choices=('expense-positive', 'expense-negative', 'debit-credit'),
+                        default=None,
+                        help='Confirm bank amount convention; normalized CSV retains legacy default')
     parser.add_argument('--preview', action='store_true',
                         help='Display parsed transactions without saving to SQLite')
     args = parser.parse_args()
