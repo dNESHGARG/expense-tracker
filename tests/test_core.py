@@ -36,7 +36,9 @@ class ExpenseTrackerTests(unittest.TestCase):
             path.write_text('Posted Date,Details,Debit,Credit' + chr(10) +
                             '10/01/2026,Coffee,5.25,' + chr(10) +
                             '10/02/2026,Refund,,2.00' + chr(10))
-            rows = load_transactions(path)
+            with self.assertRaisesRegex(ValueError, 'Confirm debit/credit'):
+                load_transactions(path)
+            rows = load_transactions(path, 'debit-credit')
             self.assertEqual([row.amount for row in rows],
                              [Decimal('5.25'), Decimal('-2.00')])
             self.assertEqual(rows[0].category, 'Uncategorized')
@@ -46,7 +48,9 @@ class ExpenseTrackerTests(unittest.TestCase):
             path = Path(folder) / 'statement.csv'
             path.write_text('Transaction Date,Merchant,Amount' + chr(10) +
                             '10/01/2026,Coffee,-5.25' + chr(10))
-            self.assertEqual(load_transactions(path)[0].amount, Decimal('-5.25'))
+            with self.assertRaisesRegex(ValueError, 'explicit amount sign'):
+                load_transactions(path)
+            self.assertEqual(load_transactions(path, 'expense-positive')[0].amount, Decimal('-5.25'))
             self.assertEqual(load_transactions(path, 'expense-negative')[0].amount,
                              Decimal('5.25'))
 
@@ -56,7 +60,7 @@ class ExpenseTrackerTests(unittest.TestCase):
             path.write_text('Posted Date,Merchant,Amount' + chr(10) +
                             'invalid,Coffee,5' + chr(10))
             with self.assertRaisesRegex(ValueError, 'line 2'):
-                load_transactions(path)
+                load_transactions(path, 'expense-positive')
 
 
 if __name__ == '__main__':
