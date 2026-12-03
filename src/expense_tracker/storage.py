@@ -11,6 +11,10 @@ from typing import Iterator
 from .core import Transaction
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS category_rules (
+    pattern TEXT PRIMARY KEY,
+    category TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS accounts (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -68,13 +72,14 @@ def connect(path: str | Path) -> Iterator[sqlite3.Connection]:
 
 def import_transactions(db: sqlite3.Connection, transactions: list[Transaction]) -> int:
     """Insert new transactions atomically; return inserted row count."""
+    rules = list_category_rules(db)
     before = db.total_changes
     with db:
         db.executemany(
             'INSERT OR IGNORE INTO transactions '
             '(fingerprint, date, description, amount, category, transaction_id, account_id) '
             'VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [(fingerprint(t), t.date.isoformat(), t.description, str(t.amount), t.category,
+            [(fingerprint(t), t.date.isoformat(), t.description, str(t.amount), categorize(t, rules),
               t.transaction_id, t.account_id) for t in transactions],
         )
     return db.total_changes - before
@@ -102,3 +107,32 @@ def create_account(db: sqlite3.Connection, account_id: str, name: str, instituti
 def list_accounts(db: sqlite3.Connection) -> list[tuple[str, str, str]]:
     """Return (account_id, display_name, institution) tuples."""
     return list(db.execute('SELECT id, name, institution FROM accounts ORDER BY id'))
+
+
+def set_category_rule(db: sqlite3.Connection, pattern: str, category: str) -> None:
+    pattern, category = pattern.strip().casefold(), category.strip()
+    if not pattern or not category:
+        raise ValueError('Pattern and category are required')
+    with db:
+        db.execute('INSERT INTO category_rules(pattern, category) VALUES (?, ?) '
+                   'ON CONFLICT(pattern) DO UPDATE SET category=excluded.category',
+                   (pattern, category))
+
+
+def delete_category_rule(db: sqlite3.Connection, pattern: str) -> bool:
+    with db:
+        return db.execute('DELETE FROM category_rules WHERE pattern=?',
+                          (pattern.strip().casefold(),)).rowcount > 0
+
+
+def list_category_rules(db: sqlite3.Connection) -> list[tuple[str, str]]:
+    return list(db.execute('SELECT pattern, category FROM category_rules '
+                           'ORDER BY length(pattern) DESC, pattern ASC'))
+
+
+def categorize(tx: Transaction, rules: list[tuple[str, str]]) -> str:
+    if tx.category != 'Uncategorized':
+        return tx.category
+    description = tx.description.casefold()
+    return next((category for pattern, category in rules if pattern in description),
+                tx.category)
