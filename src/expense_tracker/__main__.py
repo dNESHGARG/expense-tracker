@@ -1,7 +1,7 @@
 import argparse
 from dataclasses import replace
 from .core import category_totals, load_transactions
-from .storage import connect, import_transactions, list_transactions, create_account, list_accounts
+from .storage import connect, import_transactions, list_transactions, create_account, list_accounts, set_category_rule, delete_category_rule, list_category_rules
 
 
 def main() -> None:
@@ -19,7 +19,24 @@ def main() -> None:
                         help='Confirm bank amount convention; normalized CSV retains legacy default')
     parser.add_argument('--preview', action='store_true',
                         help='Display parsed transactions without saving to SQLite')
+    rules = parser.add_mutually_exclusive_group()
+    rules.add_argument('--set-rule', nargs=2, metavar=('PATTERN', 'CATEGORY'))
+    rules.add_argument('--delete-rule', metavar='PATTERN')
+    rules.add_argument('--list-rules', action='store_true')
     args = parser.parse_args()
+    if args.set_rule or args.delete_rule is not None or args.list_rules:
+        if not args.db or args.csv_file or args.preview or args.add_account or args.list_accounts or args.account:
+            parser.error('rule operations require --db and cannot be combined with imports or account operations')
+        with connect(args.db) as db:
+            if args.set_rule:
+                set_category_rule(db, *args.set_rule)
+                print('Saved category rule')
+            elif args.delete_rule is not None:
+                print('Deleted category rule' if delete_category_rule(db, args.delete_rule) else 'Rule not found')
+            else:
+                for pattern, category in list_category_rules(db):
+                    print(f'{pattern} -> {category}')
+        return
     if args.preview:
         if not args.csv_file:
             parser.error('--preview requires a CSV file')
