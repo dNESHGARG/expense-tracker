@@ -99,3 +99,16 @@ Both rows are valid: the external transaction ID is unique within each account, 
 4. **Untrusted CSV hardening:** Introduce file-size and row-count limits, strict input validation, resource controls, safe error handling, and adversarial tests before public upload support.
 
 **Acceptance criteria:** Documented threat model and data flows; no unintended network transmission; tests covering import limits and malformed inputs; verified Git exclusions; and a clear disclosure of encryption and cloud-backup limitations.
+
+
+## Local categorization rules
+
+Create or update a case-insensitive merchant substring rule:
+
+```sh
+PYTHONPATH=src python -m expense_tracker --db expenses.db --set-rule "Starbucks" "Coffee"
+PYTHONPATH=src python -m expense_tracker --db expenses.db --list-rules
+PYTHONPATH=src python -m expense_tracker --db expenses.db --delete-rule "Starbucks"
+```
+
+Rules apply to newly imported Uncategorized transactions only. Longer matching patterns win; ties use alphabetical pattern order. Explicit CSV categories and previously imported transactions are unchanged. Reimporting an identical source row after editing a rule does not create a duplicate. CSV-only summaries and previews do not apply database rules. All rule storage and matching are local.
